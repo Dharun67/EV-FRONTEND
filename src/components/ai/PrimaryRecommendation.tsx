@@ -89,7 +89,7 @@ const PrimaryRecommendation: React.FC<PrimaryRecommendationProps> = ({ station, 
             <div>
               <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4">Why GridWise Recommended This</h3>
               <div className="space-y-3">
-                {result.reasons.map((reason, idx) => {
+                {(result?.reasons || ['High Availability: Verified chargers ready for use']).map((reason, idx) => {
                   const parts = reason.split(':');
                   const title = parts[0];
                   const desc = parts.slice(1).join(':');

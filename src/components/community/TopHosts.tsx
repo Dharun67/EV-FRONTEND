@@ -17,8 +17,8 @@ const TopHosts: React.FC<TopHostsProps> = ({ hosts }) => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {hosts.map(host => (
-          <div key={host.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
+        {hosts.map((host, idx) => (
+          <div key={host.id || idx} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-blue-600/10 text-blue-600 flex items-center justify-center text-lg font-bold flex-shrink-0">
                 {host.name.charAt(0)}

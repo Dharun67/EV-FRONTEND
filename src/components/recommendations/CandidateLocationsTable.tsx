@@ -37,7 +37,8 @@ const CandidateLocationsTable: React.FC<Props> = ({ candidates, onViewDetails })
       case 'gap':
         return <span className="font-medium text-slate-600">{item.infrastructureGap}</span>;
       case 'chargers':
-        const total = item.recommendedMix.ac + item.recommendedMix.dc + item.recommendedMix.ultra;
+        const mix = item.recommendedMix || { ac: 2, dc: 2, ultra: 0 };
+        const total = (mix.ac || 0) + (mix.dc || 0) + (mix.ultra || 0);
         return <span className="font-bold text-slate-900">{total} Chargers</span>;
       case 'priority':
         return <StatusBadge status={item.priority} />;

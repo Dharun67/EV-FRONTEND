@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useSocket } from '../../utils/socket';
 import { 
   Home, Map, Route, Activity, User, 
   Menu, X, Zap, Bell, Search, LogOut,
@@ -15,6 +16,16 @@ const AppLayout: React.FC = () => {
   const location = useLocation();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const { user, signOut } = useAuth();
+  const socket = useSocket();
+
+  useEffect(() => {
+    const uid = user?._id || (user as any)?.id;
+    if (!socket || !uid) return;
+    socket.emit('subscribe:user', uid);
+    return () => {
+      socket.emit('unsubscribe:user', uid);
+    };
+  }, [socket, user]);
 
   useEffect(() => {
     setTimeout(() => {
@@ -36,15 +47,20 @@ const AppLayout: React.FC = () => {
     }
   };
 
+  const [searchQuery, setSearchQuery] = useState('');
+
   const desktopNavItems = [
     { name: 'Home', icon: Home, path: '/dashboard' },
     { name: 'Explore', icon: Map, path: '/stations' },
     { name: 'Route Planner', icon: Route, path: '/route-planner' },
+    { name: 'AI Recommendations', icon: BrainCircuit, path: '/recommendations' },
     { name: 'Trips', icon: MapPin, path: '/trips' },
     { name: 'Activity', icon: Activity, path: '/booking' },
+    { name: 'Battery Status', icon: BatteryCharging, path: '/battery' },
+    { name: 'Payments', icon: CreditCard, path: '/payments' },
     { name: 'Community Chargers', icon: Users, path: '/community' },
     { name: 'Emergency Rescue', icon: ShieldAlert, path: '/rescue' },
-    ...(user?.role === 'Admin' ? [
+    ...(user?.role?.toUpperCase() === 'ADMIN' ? [
       { name: 'CPO Intelligence', icon: BrainCircuit, path: '/planner/admin' },
       { name: 'Admin Management', icon: FileText, path: '/planner/management' }
     ] : []),
@@ -123,7 +139,12 @@ const AppLayout: React.FC = () => {
                 <p className="text-xs text-gridwise-action capitalize">{user?.role?.toLowerCase() || 'driver'}</p>
               </div>
             </div>
-            <button onClick={handleLogout} className="p-2 text-slate-500 hover:text-gridwise-danger hover:bg-gridwise-danger/10 rounded-lg transition-colors">
+            <button
+              onClick={handleLogout}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className="p-2 text-slate-500 hover:text-gridwise-danger hover:bg-gridwise-danger/10 rounded-lg transition-colors"
+            >
               <LogOut className="w-5 h-5" />
             </button>
           </div>
@@ -144,6 +165,13 @@ const AppLayout: React.FC = () => {
               <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gridwise-text-muted" />
               <input 
                 type="text" 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && searchQuery.trim()) {
+                    navigate(`/stations?q=${encodeURIComponent(searchQuery.trim())}`);
+                  }
+                }}
                 placeholder="Search stations, routes..." 
                 className="w-full pl-10 pr-4 py-2 bg-gridwise-bg border border-gridwise-border rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-gridwise-primary focus:border-gridwise-primary/50 transition-all text-gridwise-text placeholder-gridwise-text-muted"
               />
@@ -151,10 +179,18 @@ const AppLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3 ml-auto">
-            <button className="p-2 text-gridwise-text-muted hover:bg-gridwise-bg rounded-lg relative transition-colors hidden sm:block">
+            <button
+              onClick={() => navigate('/stations')}
+              aria-label="Search stations"
+              className="p-2 text-gridwise-text-muted hover:bg-gridwise-bg rounded-lg relative transition-colors hidden sm:block"
+            >
               <Search className="w-5 h-5 lg:hidden" />
             </button>
-            <button className="p-2 text-gridwise-text-muted hover:bg-gridwise-bg rounded-lg relative transition-colors">
+            <button
+              onClick={() => navigate('/settings')}
+              aria-label="Notification preferences"
+              className="p-2 text-gridwise-text-muted hover:bg-gridwise-bg rounded-lg relative transition-colors"
+            >
               <Bell className="w-5 h-5" />
               <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-gridwise-primary rounded-full border border-gridwise-bg"></span>
             </button>

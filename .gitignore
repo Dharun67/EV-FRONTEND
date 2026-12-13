@@ -10,12 +10,16 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+coverage
+.vite
 *.local
 
 # Environment files
 .env
+.env.*
 .env.local
 .env.*.local
+!.env.example
 
 # Dumps and artifacts
 tree_*.txt

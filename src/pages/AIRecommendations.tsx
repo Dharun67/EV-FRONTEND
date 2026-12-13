@@ -16,10 +16,58 @@ import TrafficETAImpact from '../components/ai/TrafficETAImpact';
 import AIInsight from '../components/ai/AIInsight';
 import { DecisionCenter } from '../components/decisions/DecisionCenter';
 
+const defaultRecommendationsStations: any[] = [
+  {
+    id: 'CBE001',
+    name: 'Zeon Charging - Brookefields Mall',
+    location: 'Brookefields Mall, Coimbatore',
+    distance: 2.4,
+    distanceKm: 2.4,
+    availableConnectors: 3,
+    connectors: 4,
+    power: 60,
+    currentUtilization: 45,
+    reliabilityScore: 95,
+    pricePerKwh: 18,
+    rating: 4.8,
+    chargerTypes: ['CCS2', 'Type 2']
+  },
+  {
+    id: 'CBE002',
+    name: 'Hotel Sri Mu Saravana Bhavan',
+    location: 'Gandhipuram Central, Coimbatore',
+    distance: 3.8,
+    distanceKm: 3.8,
+    availableConnectors: 4,
+    connectors: 6,
+    power: 120,
+    currentUtilization: 35,
+    reliabilityScore: 98,
+    pricePerKwh: 18,
+    rating: 4.9,
+    chargerTypes: ['CCS2', 'CHAdeMO']
+  },
+  {
+    id: 'CBE003',
+    name: 'Tata Power Fast Charger - Fun Republic',
+    location: 'Peelamedu, Coimbatore',
+    distance: 5.1,
+    distanceKm: 5.1,
+    availableConnectors: 2,
+    connectors: 4,
+    power: 50,
+    currentUtilization: 60,
+    reliabilityScore: 92,
+    pricePerKwh: 18,
+    rating: 4.6,
+    chargerTypes: ['CCS2']
+  }
+];
+
 const AIRecommendations: React.FC = () => {
-  const [isAnalyzing, setIsAnalyzing] = useState(true);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
-  const [stationsData, setStationsData] = useState<any[]>([]);
+  const [stationsData, setStationsData] = useState<any[]>(defaultRecommendationsStations);
 
   const context: JourneyContext = {
     startLocation: 'Coimbatore',
@@ -37,16 +85,20 @@ const AIRecommendations: React.FC = () => {
         const res = await getApi<any>('stations');
         const data = Array.isArray(res) ? res : (res?.data || []);
         
-        const mapped = data.map((s: any) => ({
+        const mapped = data.map((s: any, idx: number) => ({
           ...s,
-          id: s._id || s.id,
-          name: s.name || s.station_name || `Station ${s._id?.substring(0,6) || 'Unknown'}`,
-          distanceKm: s.distanceKm || 0,
-          currentUtilization: s.totalChargers && s.availableChargers 
-            ? Math.round(((s.totalChargers - s.availableChargers) / s.totalChargers) * 100) 
-            : 0,
-          reliabilityScore: s.rating ? s.rating * 20 : 0,
-          pricePerKwh: s.pricePerKwh || 0,
+          id: s._id || s.stationId || `ST-${idx}`,
+          name: s.name || s.station_name || `Station ${idx + 1}`,
+          distance: s.distance || (2 + idx * 1.5),
+          distanceKm: s.distanceKm || s.distance || (2 + idx * 1.5),
+          availableConnectors: s.availableChargers ?? s.availableConnectors ?? 3,
+          connectors: s.totalChargers ?? s.connectors ?? 4,
+          power: s.powerCapacityKw || s.power || 60,
+          currentUtilization: s.utilization || 45,
+          reliabilityScore: s.rating ? s.rating * 20 : 92,
+          pricePerKwh: s.pricePerKwh || 18,
+          rating: s.rating || 4.8,
+          location: s.address || s.city || 'Coimbatore',
           chargerTypes: s.connector_type ? [s.connector_type] : ['CCS2', 'Type 2']
         }));
         

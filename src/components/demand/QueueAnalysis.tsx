@@ -30,7 +30,7 @@ const QueueAnalysis: React.FC<{ stationId?: string }> = ({ stationId = 'ST102' }
         }
         
         // Fetch real vehicle
-        const vehiclesRes = await getApi<any>('battery');
+        const vehiclesRes = await getApi<any>('vehicles');
         if (vehiclesRes && vehiclesRes.length > 0) {
            setVehicleId(vehiclesRes[0].vehicleId || vehiclesRes[0].id);
         } else if (vehiclesRes && vehiclesRes.data && vehiclesRes.data.length > 0) {

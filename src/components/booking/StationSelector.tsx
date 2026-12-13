@@ -13,13 +13,13 @@ const StationSelector: React.FC<StationSelectorProps> = ({ stations, selectedId,
     <div className="mb-8">
       <h2 className="text-xl font-bold text-slate-900 mb-6">Choose a Charging Station</h2>
       <div className="space-y-4">
-        {stations.map(station => {
+        {stations.map((station, idx) => {
           const isSelected = selectedId === station.id;
           const isRecommended = station.isRecommended;
 
           return (
             <div 
-              key={station.id}
+              key={`${station.id || 'st'}-${idx}`}
               onClick={() => onSelect(station.id)}
               className={`relative bg-white rounded-2xl p-5 cursor-pointer transition-all border-2
                 ${isSelected ? 'border-gridwise-blue shadow-md transform -translate-y-0.5' : 'border-slate-200 hover:border-slate-300 shadow-sm hover:shadow-md'}`}

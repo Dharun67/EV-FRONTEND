@@ -12,5 +12,9 @@ export const authApi = {
   getMe: async () => {
     const response = await api.get('/auth/me');
     return response.data;
-  }
+  },
+  updateProfile: async (profileData: any) => {
+    const response = await api.put('/auth/me', profileData);
+    return response.data;
+  },
 };

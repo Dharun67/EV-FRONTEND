@@ -69,7 +69,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({ booking, station, conne
       <button 
         disabled={!isComplete || loading}
         onClick={onContinue}
-        className="w-full mt-6 py-4 bg-blue-600 hover:bg-blue-700 text-slate-900 rounded-xl font-bold transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        className="w-full mt-6 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
       >
         {loading ? 'Processing...' : (
           <>

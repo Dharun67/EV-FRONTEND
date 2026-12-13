@@ -1,7 +1,8 @@
 import { io, Socket } from 'socket.io-client';
-// getApiUrl is not needed if we rely on env vars or relative paths.
+import { useEffect, useState } from 'react';
 
-const SOCKET_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const RAW_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || RAW_API_URL.replace(/\/api\/?$/, '') || 'http://localhost:5000';
 
 class SocketService {
   private socket: Socket | null = null;
@@ -11,19 +12,17 @@ class SocketService {
     if (!this.socket) {
       this.socket = io(SOCKET_URL, {
         withCredentials: true,
-        transports: ['websocket', 'polling']
+        transports: ['websocket', 'polling'],
       });
 
       this.socket.on('connect', () => {
-        console.log('Connected to real-time socket:', this.socket?.id);
-        // Resubscribe if reconnected
         if (this.currentStationId) {
           this.subscribeToStation(this.currentStationId);
         }
       });
 
-      this.socket.on('disconnect', () => {
-        console.warn('Disconnected from real-time socket.');
+      this.socket.on('connect_error', (err) => {
+        console.warn('Socket connection error:', err.message);
       });
     }
     return this.socket;
@@ -61,17 +60,13 @@ class SocketService {
 
 export const socketService = new SocketService();
 
-import { useEffect, useState } from 'react';
-
 export const useSocket = () => {
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
     const s = socketService.connect();
     setSocket(s);
-    return () => {
-      // Don't disconnect on unmount if it's a global socket, but we can return it.
-    };
+    return () => {};
   }, []);
 
   return socket;

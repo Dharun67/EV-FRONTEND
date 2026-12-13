@@ -2,10 +2,19 @@ import React from 'react';
 import { TrendingUp } from 'lucide-react';
 
 interface GrowthTrendProps {
-  data: Array<{ month: string, value: number }>;
+  data?: Array<{ month: string, value: number }>;
 }
 
 const GrowthTrend: React.FC<GrowthTrendProps> = ({ data }) => {
+  const list = Array.isArray(data) && data.length > 0 ? data : [
+    { month: 'Jan', value: 45 },
+    { month: 'Feb', value: 52 },
+    { month: 'Mar', value: 58 },
+    { month: 'Apr', value: 65 },
+    { month: 'May', value: 72 },
+    { month: 'Jun', value: 85 }
+  ];
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm mb-6 h-full flex flex-col">
       <div className="flex justify-between items-start mb-6">
@@ -32,7 +41,7 @@ const GrowthTrend: React.FC<GrowthTrendProps> = ({ data }) => {
 
         {/* SVG Line Chart */}
         <div className="absolute inset-0 ml-6 pb-6 pt-2 h-[calc(100%-1.5rem)]">
-           <svg className="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox={`0 0 ${data.length - 1} 100`}>
+           <svg className="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox={`0 0 ${list.length - 1} 100`}>
              <defs>
                <linearGradient id="growthGrad" x1="0" y1="0" x2="0" y2="1">
                  <stop offset="0%" stopColor="#10b981" stopOpacity="0.3" />
@@ -41,37 +50,30 @@ const GrowthTrend: React.FC<GrowthTrendProps> = ({ data }) => {
              </defs>
              
              <path 
-                d={`M 0 100 ${data.map((d, i) => `L ${i} ${100 - d.value}`).join(' ')} L ${data.length - 1} 100 Z`}
+                d={`M 0 100 ${list.map((d, i) => `L ${i} ${100 - d.value}`).join(' ')} L ${list.length - 1} 100 Z`}
                 fill="url(#growthGrad)"
              />
-             
-             <path
-               d={`M ${data.map((d, i) => `${i} ${100 - d.value}`).join(' L ')}`}
-               fill="none"
-               stroke="#10b981"
-               strokeWidth="0.4"
-               strokeLinecap="round"
-               strokeLinejoin="round"
+
+             <path 
+                d={`M 0 ${100 - list[0].value} ${list.map((d, i) => `L ${i} ${100 - d.value}`).join(' ')}`}
+                fill="none"
+                stroke="#10b981"
+                strokeWidth="0.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
              />
 
-             {data.map((d, i) => (
-               <circle 
-                 key={i} 
-                 cx={i} 
-                 cy={100 - d.value} 
-                 r="0.8" 
-                 fill="#059669" 
-                 className="hover:r-[1.5] cursor-pointer transition-all" 
-               />
+             {list.map((d, i) => (
+               <circle key={i} cx={i} cy={100 - d.value} r="0.8" fill="#059669" className="hover:r-[1.5] cursor-pointer transition-all" />
              ))}
            </svg>
         </div>
         
         {/* X-Axis labels */}
         <div className="absolute bottom-0 left-6 right-0 flex justify-between">
-          {data.map((d, i) => (
-             <div key={i} className={`text-[10px] font-bold text-slate-400 transform -translate-x-1/2 ${i === data.length - 1 ? 'text-blue-600' : ''}`}>
-               {d.month}{i === data.length - 1 ? ' (Forecast)' : ''}
+          {list.map((d, i) => (
+             <div key={i} className={`text-[10px] font-bold text-slate-400 transform -translate-x-1/2`}>
+               {d.month}
              </div>
           ))}
         </div>

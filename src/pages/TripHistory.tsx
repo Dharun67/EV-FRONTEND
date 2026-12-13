@@ -1,29 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { Route, MapPin, Zap, Clock, Calendar, ChevronRight } from 'lucide-react';
-import axios from 'axios';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8001/api/v1';
+import { useNavigate } from 'react-router-dom';
+import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 const TripHistory: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [trips, setTrips] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-
   useEffect(() => {
     const fetchTrips = async () => {
+      setLoading(true);
       try {
-        const res = await axios.get(`${API_URL}/trips/history`);
+        const res = await api.get('/trips/history');
         if (res.data.success) {
-          setTrips(res.data.data);
+          setTrips(res.data.data || []);
         }
       } catch (err) {
         console.error(err);
+        setTrips([]);
       } finally {
         setLoading(false);
       }
     };
     fetchTrips();
-  }, []);
-
+  }, [user?._id]);
   return (
     <div className="max-w-4xl mx-auto min-h-[calc(100vh-64px)] pb-20">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
@@ -41,8 +43,14 @@ const TripHistory: React.FC = () => {
       ) : (
         <div className="space-y-4">
           {trips.length === 0 ? (
-            <div className="bg-white shadow-sm border border-slate-200 rounded-xl p-8 text-center border border-slate-200 rounded-2xl">
-              <p className="text-slate-500 font-medium">No previous trips found.</p>
+            <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-8 text-center">
+              <p className="text-slate-500 font-medium mb-4">No trips recorded for your account yet.</p>
+              <button
+                onClick={() => navigate('/route-planner')}
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl transition-colors"
+              >
+                Plan Your First EV Route
+              </button>
             </div>
           ) : (
             trips.map((trip, idx) => (

@@ -6,6 +6,7 @@ interface DemandRankingProps {
 }
 
 const DemandRanking: React.FC<DemandRankingProps> = ({ data }) => {
+  const items = Array.isArray(data) ? data : [];
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm mb-6">
       <h3 className="font-bold text-slate-900 mb-6 flex items-center gap-2">
@@ -25,8 +26,8 @@ const DemandRanking: React.FC<DemandRankingProps> = ({ data }) => {
             </tr>
           </thead>
           <tbody>
-            {data.map(item => (
-              <tr key={item.rank} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+            {items.map((item, idx) => (
+              <tr key={item.rank ?? idx} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                 <td className="py-4">
                   <span className={`w-6 h-6 flex items-center justify-center rounded-full text-xs font-bold ${
                     item.rank === 1 ? 'bg-yellow-100 text-yellow-700' :

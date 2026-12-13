@@ -1,8 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { PlannerStation, ChargingSession } from '../types/planner';
-
+import React, { useState, useMemo, useEffect } from 'react';
 import { getApi } from '../utils/api';
-
 import PlannerHeader from '../components/planner/PlannerHeader';
 import PlannerKpiCards from '../components/planner/PlannerKpiCards';
 import NetworkStatus from '../components/planner/NetworkStatus';
@@ -29,69 +26,84 @@ import OperationsActivity from '../components/planner/OperationsActivity';
 import PlannerQuickActions from '../components/planner/PlannerQuickActions';
 import PlannerFilters from '../components/planner/PlannerFilters';
 
-
-
 const PlannerDashboard: React.FC = () => {
-  // State
   const [stations, setStations] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
   const [selectedSession, setSelectedSession] = useState<any | null>(null);
-  const [overview, setOverview] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
-
   const [revenueData, setRevenueData] = useState<any[]>([]);
   const [energyData, setEnergyData] = useState<any[]>([]);
   const [maintenanceAlerts, setMaintenanceAlerts] = useState<any[]>([]);
-  const [demandRanking, setDemandRanking] = useState<any>({});
+  const [demandRanking, setDemandRanking] = useState<any[]>([]);
 
-  React.useEffect(() => {
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [regionFilter, setRegionFilter] = useState('All');
+
+  useEffect(() => {
     const fetchCpoData = async () => {
       try {
-        const [stationsRes, sessionsRes, overviewRes, revenueRes, energyRes, maintenanceRes] = await Promise.all([
-          getApi<any>('stations'),
-          getApi<any>('trips'),
-          getApi<any>('stations'),
-          getApi<any>('stations').catch(() => []),
-          getApi<any>('stations').catch(() => []),
-          getApi<any>('stations').catch(() => [])
+        const [stationsRes, sessionsRes, revenueRes, energyRes, maintenanceRes, demandZonesRes] = await Promise.all([
+          getApi<any>('stations?limit=100').catch(() => []),
+          getApi<any>('charging-sessions?limit=25').catch(() => []),
+          getApi<any>('revenue/trend').catch(() => []),
+          getApi<any>('analytics/energy').catch(() => []),
+          getApi<any>('maintenance?limit=10').catch(() => []),
+          getApi<any>('demand/by-zone').catch(() => []),
         ]);
-        
-        // Map backend stations to PlannerStation expected format
-        const mappedStations = (stationsRes.data || []).map((s: any) => ({
-          id: s.station_id || s._id,
-          name: s.name,
-          location: s.city,
-          coordinates: [s.latitude || 13.0827, s.longitude || 80.2707],
-          status: s.status === 'Operational' ? 'Operational' : 'Maintenance',
-          totalChargers: 4,
-          availableChargers: 2,
-          utilization: 65,
-          revenueToday: 150,
-          energyToday: 200,
-          activeIssues: 0,
+
+        const rawStations = Array.isArray(stationsRes) ? stationsRes : stationsRes?.data || [];
+        const mappedStations = rawStations.map((s: any) => {
+          const lat = s.location?.coordinates ? s.location.coordinates[1] : s.latitude || 11.0168;
+          const lng = s.location?.coordinates ? s.location.coordinates[0] : s.longitude || 76.9558;
+          return {
+            id: s.stationId || s._id,
+            name: s.name,
+            location: s.city || 'Coimbatore',
+            coordinates: [lat, lng],
+            status: s.status === 'Operational' ? 'Operational' : 'Maintenance',
+            totalChargers: s.totalChargers || 4,
+            availableChargers: s.availableChargers ?? 2,
+            utilization: s.utilization || 45,
+            revenueToday: 0,
+            energyToday: 0,
+            activeIssues: 0,
+          };
+        });
+
+        const rawSessions = Array.isArray(sessionsRes) ? sessionsRes : sessionsRes?.data || [];
+        const mappedSessions = rawSessions.map((s: any) => ({
+          id: s.sessionId || s._id,
+          stationId: s.stationId,
+          stationName: s.stationId,
+          chargerId: s.chargerId || 'CHG-01',
+          vehicleId: s.vehicleId || 'EV',
+          userId: s.userId || 'user',
+          startTime: s.startTime,
+          energyDelivered: s.energyKwh || 0,
+          currentCost: s.cost || 0,
+          status: ['CHARGING', 'ACTIVE', 'IN_PROGRESS'].includes(s.status) ? 'Active' : 'Completed',
         }));
 
-        // Map sessions
-        const mappedSessions = (sessionsRes.data || []).map((s: any) => ({
-          id: s._id,
-          stationId: s.station_id,
-          stationName: s.station_id, // we don't join station name yet
-          chargerId: s.charger_id,
-          vehicleId: s.vehicle_id,
-          userId: s.user_id,
-          startTime: s.start_time,
-          energyDelivered: s.energy_consumed_kwh,
-          currentCost: s.total_cost,
-          status: s.status === 'CHARGING' ? 'Active' : 'Completed'
+        const revList = (Array.isArray(revenueRes) ? revenueRes : revenueRes?.data || []).slice(-7).map((r: any) => ({
+          label: `${r._id?.month || 1}/${r._id?.day || 1}`,
+          value: Math.round(r.revenue || 0),
         }));
+
+        const engList = (Array.isArray(energyRes) ? energyRes : energyRes?.data || []).slice(-7).map((e: any) => ({
+          label: `${e._id?.month || 1}/${e._id?.day || 1}`,
+          value: Math.round(e.energy || 0),
+        }));
+
+        const maintList = Array.isArray(maintenanceRes) ? maintenanceRes : maintenanceRes?.data || [];
+        const zoneList = Array.isArray(demandZonesRes) ? demandZonesRes : demandZonesRes?.data || [];
 
         setStations(mappedStations);
         setSessions(mappedSessions);
-        setOverview(overviewRes || {});
-        
-        setRevenueData(Array.isArray(revenueRes) ? revenueRes : (revenueRes?.data || []));
-        setEnergyData(Array.isArray(energyRes) ? energyRes : (energyRes?.data || []));
-        setMaintenanceAlerts(Array.isArray(maintenanceRes) ? maintenanceRes : (maintenanceRes?.data || []));
+        setRevenueData(revList);
+        setEnergyData(engList);
+        setMaintenanceAlerts(maintList);
+        setDemandRanking(zoneList);
       } catch (e) {
         console.error(e);
       } finally {
@@ -101,28 +113,18 @@ const PlannerDashboard: React.FC = () => {
     fetchCpoData();
   }, []);
 
-  // Filter State
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [regionFilter, setRegionFilter] = useState('All');
-
   const filteredStations = useMemo(() => {
     let result = [...stations];
-    
     if (search) {
       const q = search.toLowerCase();
-      result = result.filter(s => s.name.toLowerCase().includes(q) || s.location.toLowerCase().includes(q));
+      result = result.filter((s) => s.name.toLowerCase().includes(q) || s.location.toLowerCase().includes(q));
     }
-
     if (statusFilter !== 'All') {
-      result = result.filter(s => s.status === statusFilter);
+      result = result.filter((s) => s.status === statusFilter);
     }
-
     if (regionFilter !== 'All') {
-      result = result.filter(s => s.location.includes(regionFilter));
+      result = result.filter((s) => s.location.includes(regionFilter));
     }
-
-    return result;
     return result;
   }, [stations, search, statusFilter, regionFilter]);
 
@@ -132,32 +134,26 @@ const PlannerDashboard: React.FC = () => {
 
   return (
     <div className="max-w-[1600px] mx-auto min-h-full flex flex-col pb-8">
-      
-      {selectedSession && (
-        <SessionDetailsModal 
-          session={selectedSession} 
-          onClose={() => setSelectedSession(null)} 
-        />
-      )}
+      {selectedSession && <SessionDetailsModal session={selectedSession} onClose={() => setSelectedSession(null)} />}
 
       <PlannerHeader />
       <PlannerKpiCards />
-      
-      <PlannerFilters 
-        search={search} onSearchChange={setSearch}
-        statusFilter={statusFilter} onStatusChange={setStatusFilter}
-        regionFilter={regionFilter} onRegionChange={setRegionFilter}
+
+      <PlannerFilters
+        search={search}
+        onSearchChange={setSearch}
+        statusFilter={statusFilter}
+        onStatusChange={setStatusFilter}
+        regionFilter={regionFilter}
+        onRegionChange={setRegionFilter}
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 mb-6">
-        {/* Left Col - Map (8 cols on large screens) */}
         <div className="xl:col-span-8 flex flex-col h-full">
           <div className="flex-1 min-h-[450px]">
             <PlannerMap stations={filteredStations} />
           </div>
         </div>
-        
-        {/* Right Col - Status (4 cols) */}
         <div className="xl:col-span-4 flex flex-col gap-6">
           <div className="flex-1">
             <NetworkStatus />
@@ -170,9 +166,15 @@ const PlannerDashboard: React.FC = () => {
 
       <PlannerQuickActions />
 
-      {/* Main Grid rows */}
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 mb-6">
-        <ChargerUtilization data={[{ time: '6 AM', util: 20 }, { time: '12 PM', util: 80 }, { time: '6 PM', util: 60 }, { time: '11 PM', util: 30 }]} />
+        <ChargerUtilization
+          data={[
+            { time: '6 AM', util: 20 },
+            { time: '12 PM', util: 75 },
+            { time: '6 PM', util: 65 },
+            { time: '11 PM', util: 30 },
+          ]}
+        />
         <DemandAnalysis />
         <div className="flex flex-col gap-6">
           <AIDemandInsight />
@@ -181,8 +183,20 @@ const PlannerDashboard: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <RevenueAnalytics data={[{label: 'Mon', value: 12000}, {label: 'Tue', value: 15000}, {label: 'Wed', value: 11000}, {label: 'Thu', value: 18000}, {label: 'Fri', value: 14000}, {label: 'Sat', value: 21000}, {label: 'Sun', value: 19000}]} />
-        <EnergyAnalytics data={[{label: 'Mon', value: 450}, {label: 'Tue', value: 520}, {label: 'Wed', value: 480}, {label: 'Thu', value: 610}, {label: 'Fri', value: 550}, {label: 'Sat', value: 720}, {label: 'Sun', value: 680}]} />
+        <RevenueAnalytics
+          data={
+            revenueData.length > 0
+              ? revenueData
+              : [{ label: 'Today', value: 0 }]
+          }
+        />
+        <EnergyAnalytics
+          data={
+            energyData.length > 0
+              ? energyData
+              : [{ label: 'Today', value: 0 }]
+          }
+        />
       </div>
 
       <div className="mb-6">
@@ -220,10 +234,15 @@ const PlannerDashboard: React.FC = () => {
           <NetworkEfficiency />
         </div>
         <div className="xl:col-span-1">
-          <CustomerSatisfaction data={[{ stars: 5, percentage: 75 }, { stars: 4, percentage: 15 }, { stars: 3, percentage: 10 }]} />
+          <CustomerSatisfaction
+            data={[
+              { stars: 5, percentage: 75 },
+              { stars: 4, percentage: 15 },
+              { stars: 3, percentage: 10 },
+            ]}
+          />
         </div>
       </div>
-
     </div>
   );
 };

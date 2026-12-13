@@ -33,7 +33,7 @@ const HourlyDemandChart: React.FC<HourlyDemandChartProps> = ({ data }) => {
 
         {/* SVG Line Chart */}
         <div className="absolute inset-0 ml-6 pb-6 pt-2 h-[calc(100%-1.5rem)]">
-           <svg className="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox={`0 0 ${data.length - 1} 100`}>
+           <svg className="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox={`0 0 ${Math.max(1, data.length - 1)} 100`}>
              <defs>
                <linearGradient id="demandGrad" x1="0" y1="0" x2="0" y2="1">
                  <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.5" />
@@ -42,12 +42,12 @@ const HourlyDemandChart: React.FC<HourlyDemandChartProps> = ({ data }) => {
              </defs>
              
              <path 
-                d={`M 0 100 ${data.map((d, i) => `L ${i} ${100 - d.demand}`).join(' ')} L ${data.length - 1} 100 Z`}
+                d={`M 0 100 ${data.map((d: any, i) => `L ${i} ${100 - Number(d.demand ?? d.current ?? 0)}`).join(' ')} L ${Math.max(0, data.length - 1)} 100 Z`}
                 fill="url(#demandGrad)"
              />
              
              <path
-               d={`M ${data.map((d, i) => `${i} ${100 - d.demand}`).join(' L ')}`}
+               d={`M ${data.map((d: any, i) => `${i} ${100 - Number(d.demand ?? d.current ?? 0)}`).join(' L ')}`}
                fill="none"
                stroke="#8b5cf6"
                strokeWidth="0.2"
@@ -56,16 +56,19 @@ const HourlyDemandChart: React.FC<HourlyDemandChartProps> = ({ data }) => {
              />
 
              {/* Highlight Peak */}
-             {data.map((d, i) => (
-               <circle 
-                 key={i} 
-                 cx={i} 
-                 cy={100 - d.demand} 
-                 r={d.demand > 90 ? "0.6" : "0.3"} 
-                 fill={d.demand > 90 ? "#ef4444" : "#7c3aed"} 
-                 className="hover:r-[0.8] cursor-pointer transition-all" 
-               />
-             ))}
+             {data.map((d: any, i) => {
+               const val = Number(d.demand ?? d.current ?? 0);
+               return (
+                 <circle 
+                   key={i} 
+                   cx={i} 
+                   cy={100 - val} 
+                   r={val > 90 ? "0.6" : "0.3"} 
+                   fill={val > 90 ? "#ef4444" : "#7c3aed"} 
+                   className="hover:r-[0.8] cursor-pointer transition-all" 
+                 />
+               );
+             })}
            </svg>
         </div>
         

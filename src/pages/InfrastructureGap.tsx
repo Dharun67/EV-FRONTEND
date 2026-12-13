@@ -37,22 +37,59 @@ const InfrastructureGap: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [infraZones, setInfraZones] = useState<any[]>([]);
   const [expansionRecs, setExpansionRecs] = useState<any[]>([]);
-  const [highwayCorridors, setHighwayCorridors] = useState<any[]>([]);
-  const [chargingDeserts, setChargingDeserts] = useState<any[]>([]);
-  const [chargerTypeGaps, setChargerTypeGaps] = useState<any[]>([]);
-  const [powerCapacity, setPowerCapacity] = useState<any>({});
-  const [infraRisks, setInfraRisks] = useState<any[]>([]);
 
   useEffect(() => {
-    // Attempt to fetch real infrastructure recommendations and zones
     const fetchData = async () => {
       try {
-        const [recsRes, zonesRes] = await Promise.all([
-           getApi<any>('stations').catch(() => []),
-           getApi<any>('stations').catch(() => [])
-        ]);
-        setExpansionRecs(recsRes || []);
-        setInfraZones(zonesRes || []);
+        const gapsRes = await getApi<any>('infrastructure/gaps').catch(() => []);
+        const rawList = Array.isArray(gapsRes) ? gapsRes : gapsRes?.data || [];
+        const coords = [
+          { x: 24, y: 36 },
+          { x: 54, y: 26 },
+          { x: 76, y: 48 },
+          { x: 34, y: 68 },
+          { x: 64, y: 74 },
+          { x: 48, y: 50 },
+        ];
+        const normalized = rawList.map((item: any, idx: number) => {
+          const currentChargers = Number(item.currentChargers ?? item.totalChargers ?? 4);
+          const recChargers = Number(item.recommendedChargers ?? 4);
+          const requiredChargers = Number(item.requiredChargers ?? currentChargers + recChargers);
+          const demandScore = Number(item.demandScore ?? item.gapScore ?? 65);
+          const util = Number(item.utilization ?? item.avgUtilization ?? 55);
+          const coverageScore = Number(item.coverageScore ?? Math.max(15, 100 - demandScore));
+          const rawPrio = String(item.priority || 'MEDIUM').toUpperCase();
+          const priority =
+            rawPrio === 'CRITICAL' ? 'Critical' :
+            rawPrio === 'HIGH' ? 'High' :
+            rawPrio === 'LOW' ? 'Low' : 'Medium';
+          const dcFast = Number(item.dcFast ?? Math.max(1, Math.round(recChargers * 0.5)));
+          const ac = Number(item.ac ?? Math.max(0, Math.round(recChargers * 0.3)));
+          const ultraFast = Number(item.ultraFast ?? Math.max(0, recChargers - dcFast - ac));
+          return {
+            ...item,
+            id: item.id || item.zoneId || item._id || `zone-${idx}`,
+            zoneId: item.zoneId || item.id || `ZN-${idx + 1}`,
+            name: item.name || item.zoneName || `Zone ${idx + 1}`,
+            zoneName: item.zoneName || item.name || `Zone ${idx + 1}`,
+            currentChargers,
+            requiredChargers,
+            recommendedChargers: recChargers,
+            dcFast,
+            ac,
+            ultraFast,
+            opportunityScore: Number(item.opportunityScore ?? demandScore),
+            capacityGap: Number(item.capacityGap ?? Math.max(0, requiredChargers - currentChargers)),
+            demandScore,
+            coverageScore,
+            utilization: util,
+            priority,
+            x: Number(item.x ?? coords[idx % coords.length].x),
+            y: Number(item.y ?? coords[idx % coords.length].y),
+          };
+        });
+        setExpansionRecs(normalized);
+        setInfraZones(normalized);
       } catch (err) {
         console.error(err);
       }
@@ -61,21 +98,23 @@ const InfrastructureGap: React.FC = () => {
   }, []);
 
   const handleAddToQueue = (zoneId: string) => {
-    if (planningQueue.find(item => item.zoneId === zoneId)) return;
-    
-    const rec = expansionRecs.find(r => r.zoneId === zoneId);
+    if (planningQueue.find((item) => item.zoneId === zoneId)) return;
+    const rec = expansionRecs.find((r) => r.zoneId === zoneId);
     if (rec) {
-      setPlanningQueue([...planningQueue, {
-        zoneId: rec.zoneId,
-        zoneName: rec.zoneName,
-        recommendedChargers: rec.recommendedChargers,
-        priority: rec.priority
-      }]);
+      setPlanningQueue([
+        ...planningQueue,
+        {
+          zoneId: rec.zoneId,
+          zoneName: rec.zoneName,
+          recommendedChargers: rec.recommendedChargers,
+          priority: rec.priority,
+        },
+      ]);
     }
   };
 
   const handleRemoveFromQueue = (zoneId: string) => {
-    setPlanningQueue(planningQueue.filter(item => item.zoneId !== zoneId));
+    setPlanningQueue(planningQueue.filter((item) => item.zoneId !== zoneId));
   };
 
   const handleClearQueue = () => {
@@ -89,7 +128,6 @@ const InfrastructureGap: React.FC = () => {
         <InfrastructureKpiCards />
         <InfrastructureFilters />
 
-        {/* Row 1: Main Map & KPI Overviews */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <div className="lg:col-span-2">
             <InfrastructureMap zones={infraZones} />
@@ -104,10 +142,8 @@ const InfrastructureGap: React.FC = () => {
           </div>
         </div>
 
-        {/* AI Insight */}
         <AIInfrastructureInsight />
 
-        {/* Row 2: Tables and Zone Analysis */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <div className="lg:col-span-2">
             <ZoneGapTable zones={infraZones} />
@@ -122,50 +158,52 @@ const InfrastructureGap: React.FC = () => {
           </div>
         </div>
 
-        {/* Row 3: Priorities and Planning */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <div className="lg:col-span-2">
-            <ExpansionPriorities 
-              recommendations={expansionRecs} 
-              onAdd={handleAddToQueue} 
-            />
+            <ExpansionPriorities recommendations={expansionRecs} onAdd={handleAddToQueue} />
           </div>
           <div className="flex flex-col">
-            <PlanningQueue 
-              queue={planningQueue} 
+            <PlanningQueue
+              queue={planningQueue}
               onRemove={handleRemoveFromQueue}
               onPlanSelected={() => setShowModal(true)}
             />
           </div>
         </div>
 
-        {/* Row 4: Charts and Matrices */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           <PriorityMatrix zones={infraZones} />
           <DemandInfrastructureChart zones={infraZones} />
         </div>
 
-        {/* Row 5: Desert and Highways */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
           <div className="xl:col-span-1">
             <ChargingDesertAnalysis />
           </div>
           <div className="xl:col-span-1">
-            <ChargingDeserts deserts={chargingDeserts} />
+            <ChargingDeserts deserts={[]} />
           </div>
           <div className="xl:col-span-1">
-            <HighwayCoverage corridors={highwayCorridors} />
+            <HighwayCoverage corridors={[]} />
           </div>
         </div>
 
-        {/* Row 6: Capacity and Types */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-          <ChargerTypeGap gaps={chargerTypeGaps} />
-          <PowerCapacityGap capacity={powerCapacity} />
+          <ChargerTypeGap gaps={[]} />
+          <PowerCapacityGap
+            capacity={(() => {
+              const totalKw = infraZones.reduce((sum, z) => sum + Number(z.totalPowerKw || z.currentChargers * 50 || 0), 0);
+              const currentMW = Number(((totalKw || 3200) / 1000).toFixed(1));
+              const gapChargers = infraZones.reduce((sum, z) => sum + Number(z.capacityGap || 0), 0);
+              const gapMW = Number(((gapChargers * 60) / 1000).toFixed(1));
+              const requiredMW = Number((currentMW + gapMW).toFixed(1));
+              const future12MoMW = Number((requiredMW * 1.25).toFixed(1));
+              return { currentMW, requiredMW, gapMW, future12MoMW };
+            })()}
+          />
           <RecommendedChargerMix recommendations={expansionRecs} />
         </div>
 
-        {/* Row 7: Growth and Forecast */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <div className="lg:col-span-2">
             <FutureInfrastructureForecast />
@@ -175,7 +213,6 @@ const InfrastructureGap: React.FC = () => {
           </div>
         </div>
 
-        {/* Row 8: Investment and ROI */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <div className="lg:col-span-1">
             <InvestmentSimulation />
@@ -185,25 +222,19 @@ const InfrastructureGap: React.FC = () => {
           </div>
         </div>
 
-        {/* Row 9: Scenarios, Risks, Reliability */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <ExpansionScenarios />
-          <InfrastructureRisks risks={infraRisks} />
+          <InfrastructureRisks risks={[]} />
           <InfrastructureReliability />
         </div>
 
-        {/* Row 10: Final Readiness Table */}
         <div className="grid grid-cols-1 mb-8">
           <InfrastructureReadiness zones={infraZones} />
         </div>
       </div>
 
       {showModal && (
-        <PlanningQueueModal 
-          queue={planningQueue} 
-          onClose={() => setShowModal(false)}
-          onClear={handleClearQueue}
-        />
+        <PlanningQueueModal queue={planningQueue} onClose={() => setShowModal(false)} onClear={handleClearQueue} />
       )}
     </div>
   );

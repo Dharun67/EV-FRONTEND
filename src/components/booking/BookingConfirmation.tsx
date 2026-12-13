@@ -51,7 +51,7 @@ const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
         <div className="flex flex-col sm:flex-row gap-4">
           <button 
             onClick={onConfirm}
-            className="flex-1 py-4 bg-blue-600 hover:bg-blue-700 text-slate-900 rounded-xl font-bold transition-all shadow-md hover:shadow-lg text-lg"
+            className="flex-1 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all shadow-md hover:shadow-lg text-lg"
           >
             Confirm Booking
           </button>
