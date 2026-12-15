@@ -1,4 +1,6 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+import { resolveApiBaseUrl } from './envUrl';
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 let globalToken: string | null = null;
 
@@ -7,8 +9,14 @@ export const setAuthToken = (token: string | null) => {
 };
 
 export const fetchApi = async <T,>(endpoint: string, options: RequestInit = {}): Promise<T> => {
-  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  let cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  if (API_BASE_URL.endsWith('/api') && (cleanEndpoint === '/api' || cleanEndpoint.startsWith('/api/'))) {
+    cleanEndpoint = cleanEndpoint.replace(/^\/api/, '') || '/';
+  }
   const url = `${API_BASE_URL}${cleanEndpoint}`;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
 
   try {
     const headers: Record<string, string> = {
@@ -23,10 +31,14 @@ export const fetchApi = async <T,>(endpoint: string, options: RequestInit = {}):
 
     const response = await fetch(url, {
       ...options,
+      signal: options.signal || controller.signal,
       headers,
     });
 
-    const data = await response.json();
+    const contentType = response.headers.get('content-type') || '';
+    const data = contentType.includes('application/json')
+      ? await response.json()
+      : { success: false, message: `Unexpected server response (${response.status})` };
 
     if (response.status === 401) {
       localStorage.removeItem('gridwise_token');
@@ -55,6 +67,8 @@ export const fetchApi = async <T,>(endpoint: string, options: RequestInit = {}):
   } catch (error) {
     console.error(`API Fetch Error [${endpoint}]:`, error);
     throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
 };
 

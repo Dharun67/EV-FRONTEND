@@ -1,17 +1,22 @@
 import axios from 'axios';
+import { resolveApiBaseUrl } from '../utils/envUrl';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = resolveApiBaseUrl();
 
 export const api = axios.create({
   baseURL: API_URL,
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Interceptor to add auth token
+// Interceptor to normalize duplicate /api prefix and attach auth token
 api.interceptors.request.use(
   (config) => {
+    if (config.url && API_URL.endsWith('/api') && config.url.startsWith('/api/')) {
+      config.url = config.url.replace(/^\/api/, '');
+    }
     const token = localStorage.getItem('gridwise_token');
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;

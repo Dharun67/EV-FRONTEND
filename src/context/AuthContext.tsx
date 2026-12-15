@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { getApi, setAuthToken } from '../utils/api';
 import { authApi } from '../services/authApi';
+import { socketService } from '../utils/socket';
 
 export interface UserProfile {
   id: string;
@@ -72,6 +73,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToken(null);
     localStorage.removeItem('gridwise_token');
     setAuthToken(null);
+    socketService.disconnect();
   };
 
   return (

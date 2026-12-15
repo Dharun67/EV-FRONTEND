@@ -1,18 +1,32 @@
 import { io, Socket } from 'socket.io-client';
 import { useEffect, useState } from 'react';
+import { resolveSocketOrigin } from './envUrl';
 
-const RAW_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || RAW_API_URL.replace(/\/api\/?$/, '') || 'http://localhost:5000';
+const SOCKET_URL = resolveSocketOrigin();
 
 class SocketService {
   private socket: Socket | null = null;
   private currentStationId: string | null = null;
+  private activeToken: string | null = null;
 
   connect() {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('gridwise_token') : null;
+    if (this.socket && this.activeToken !== token) {
+      this.socket.disconnect();
+      this.socket = null;
+    }
+
     if (!this.socket) {
+      this.activeToken = token;
       this.socket = io(SOCKET_URL, {
         withCredentials: true,
         transports: ['websocket', 'polling'],
+        reconnection: true,
+        reconnectionAttempts: 10,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+        timeout: 10000,
+        auth: token ? { token } : undefined,
       });
 
       this.socket.on('connect', () => {
@@ -54,6 +68,7 @@ class SocketService {
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;
+      this.activeToken = null;
     }
   }
 }
